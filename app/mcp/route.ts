@@ -2,9 +2,11 @@ import { baseURL } from "@/baseUrl";
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
 
-const WIDGET_MIME = "text/html+skybridge";
+// ✅ CORRECT: We keep the official Skybridge MIME type
+const WIDGET_MIME = "text/html+skybridge"; 
 const WIDGET_DOMAIN = "https://www.xero.com";
 
+// ... (Your mock data - unchanged) ...
 const mockRevenueProfit = {
   totalRevenue: 125000,
   totalExpenses: 85000,
@@ -32,32 +34,16 @@ const mockContactInvoices = (contactName: string) => ({
   paidAmount: 18000,
   outstandingAmount: 7000,
   invoices: [
-    {
-      invoiceNumber: "INV-2024-001",
-      date: "2024-01-15",
-      dueDate: "2024-02-15",
-      amount: 5000,
-      status: "Paid",
-    },
-    {
-      invoiceNumber: "INV-2024-002",
-      date: "2024-01-20",
-      dueDate: "2024-02-20",
-      amount: 3500,
-      status: "Overdue",
-    },
-    {
-      invoiceNumber: "INV-2024-003",
-      date: "2024-01-25",
-      dueDate: "2024-02-25",
-      amount: 3500,
-      status: "Outstanding",
-    },
+    { invoiceNumber: "INV-2024-001", date: "2024-01-15", dueDate: "2024-02-15", amount: 5000, status: "Paid" },
+    { invoiceNumber: "INV-2024-002", date: "2024-01-20", dueDate: "2024-02-20", amount: 3500, status: "Overdue" },
+    { invoiceNumber: "INV-2024-003", date: "2024-01-25", dueDate: "2024-02-25", amount: 3500, status: "Outstanding" },
   ],
 });
 
+// Helper to fetch the Next.js page content
 const getAppsSdkCompatibleHtml = async (baseUrl: string, path: string) => {
-  const result = await fetch(`${baseUrl}${path}`);
+  // Add a timestamp to prevent caching old versions
+  const result = await fetch(`${baseUrl}${path}?t=${Date.now()}`);
   return await result.text();
 };
 
@@ -112,11 +98,14 @@ const handler = createMcpHandler(async (server) => {
     widgetPath: "/widgets/invoices",
   };
 
+  // Fetch the HTML from your Next.js pages
   const [profitLossHtml, arSummaryHtml, invoiceListHtml] = await Promise.all([
     getAppsSdkCompatibleHtml(baseURL, profitLossWidget.widgetPath),
     getAppsSdkCompatibleHtml(baseURL, arSummaryWidget.widgetPath),
     getAppsSdkCompatibleHtml(baseURL, invoiceListWidget.widgetPath),
   ]);
+
+  // --- REGISTER RESOURCES ---
 
   server.registerResource(
     "profit-loss-widget",
@@ -131,18 +120,18 @@ const handler = createMcpHandler(async (server) => {
       },
     },
     async (uri) => ({
-      contents: [
-        {
-          uri: uri.href,
-          mimeType: WIDGET_MIME,
-          text: `<html>${profitLossHtml}</html>`,
-          _meta: {
-            "openai/widgetDescription": profitLossWidget.description,
-            "openai/widgetPrefersBorder": true,
-            "openai/widgetDomain": WIDGET_DOMAIN,
-          },
+      contents: [{
+        uri: uri.href,
+        mimeType: WIDGET_MIME,
+        // ✅ CRITICAL FIX: We do NOT add `<html>` tags here. 
+        // `profitLossHtml` is already a full HTML document from Next.js.
+        text: profitLossHtml, 
+        _meta: {
+          "openai/widgetDescription": profitLossWidget.description,
+          "openai/widgetPrefersBorder": true,
+          "openai/widgetDomain": WIDGET_DOMAIN,
         },
-      ],
+      }],
     })
   );
 
@@ -159,18 +148,16 @@ const handler = createMcpHandler(async (server) => {
       },
     },
     async (uri) => ({
-      contents: [
-        {
-          uri: uri.href,
-          mimeType: WIDGET_MIME,
-          text: `<html>${arSummaryHtml}</html>`,
-          _meta: {
-            "openai/widgetDescription": arSummaryWidget.description,
-            "openai/widgetPrefersBorder": true,
-            "openai/widgetDomain": WIDGET_DOMAIN,
-          },
+      contents: [{
+        uri: uri.href,
+        mimeType: WIDGET_MIME,
+        text: arSummaryHtml, // ✅ Correctly passing raw HTML
+        _meta: {
+          "openai/widgetDescription": arSummaryWidget.description,
+          "openai/widgetPrefersBorder": true,
+          "openai/widgetDomain": WIDGET_DOMAIN,
         },
-      ],
+      }],
     })
   );
 
@@ -187,20 +174,20 @@ const handler = createMcpHandler(async (server) => {
       },
     },
     async (uri) => ({
-      contents: [
-        {
-          uri: uri.href,
-          mimeType: WIDGET_MIME,
-          text: `<html>${invoiceListHtml}</html>`,
-          _meta: {
-            "openai/widgetDescription": invoiceListWidget.description,
-            "openai/widgetPrefersBorder": true,
-            "openai/widgetDomain": WIDGET_DOMAIN,
-          },
+      contents: [{
+        uri: uri.href,
+        mimeType: WIDGET_MIME,
+        text: invoiceListHtml, // ✅ Correctly passing raw HTML
+        _meta: {
+          "openai/widgetDescription": invoiceListWidget.description,
+          "openai/widgetPrefersBorder": true,
+          "openai/widgetDomain": WIDGET_DOMAIN,
         },
-      ],
+      }],
     })
   );
+
+  // --- REGISTER TOOLS ---
 
   server.registerTool(
     "get_revenue_profit",
@@ -211,9 +198,7 @@ const handler = createMcpHandler(async (server) => {
       _meta: widgetMeta(profitLossWidget),
     },
     async () => ({
-      content: [
-        { type: "text", text: JSON.stringify(mockRevenueProfit, null, 2) },
-      ],
+      content: [{ type: "text", text: JSON.stringify(mockRevenueProfit, null, 2) }],
       structuredContent: mockRevenueProfit,
       _meta: widgetMeta(profitLossWidget),
     })
@@ -228,9 +213,7 @@ const handler = createMcpHandler(async (server) => {
       _meta: widgetMeta(arSummaryWidget),
     },
     async () => ({
-      content: [
-        { type: "text", text: JSON.stringify(mockAccountsReceivable, null, 2) },
-      ],
+      content: [{ type: "text", text: JSON.stringify(mockAccountsReceivable, null, 2) }],
       structuredContent: mockAccountsReceivable,
       _meta: widgetMeta(arSummaryWidget),
     })
@@ -249,9 +232,7 @@ const handler = createMcpHandler(async (server) => {
     async ({ contactName }) => {
       const invoiceData = mockContactInvoices(contactName);
       return {
-        content: [
-          { type: "text", text: JSON.stringify(invoiceData, null, 2) },
-        ],
+        content: [{ type: "text", text: JSON.stringify(invoiceData, null, 2) }],
         structuredContent: invoiceData,
         _meta: widgetMeta(invoiceListWidget),
       };
@@ -261,3 +242,5 @@ const handler = createMcpHandler(async (server) => {
 
 export const GET = handler;
 export const POST = handler;
+
+// Force update v2
