@@ -4,7 +4,7 @@ import { z } from "zod";
 
 // ✅ CORRECT: We keep the official Skybridge MIME type
 const WIDGET_MIME = "text/html+skybridge"; 
-const WIDGET_DOMAIN = "https://www.xero.com";
+const WIDGET_DOMAIN = "https://chatgpt-app-with-next-js-one-murex.vercel.app";
 
 // ... (Your mock data - unchanged) ...
 const mockRevenueProfit = {
